@@ -509,6 +509,21 @@ main.wrap .foot{max-width:100%}
  .foot{margin-bottom:8px}
 }
 
+
+/* Personal color studio + cute journal stickers */
+.sticker-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:2px 0 8px}
+.sticker-tools .label{letter-spacing:.04em;text-transform:none;font-size:.78rem}
+.sticker-tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px;width:100%;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:14px}
+.sticker{display:grid;place-items:center;min-height:42px;border:1px solid transparent;border-radius:10px;background:var(--surface);font-size:1.35rem;cursor:pointer;transition:transform .15s,border-color .15s}
+.sticker:hover{transform:translateY(-2px) scale(1.05);border-color:var(--acc-light)}
+.color-picker{width:54px;height:44px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer}
+.color-setting{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.quick-colors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 18px}
+.quick-color{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);font-size:.78rem;text-align:left;cursor:pointer}
+.quick-color i{display:block;width:22px;height:22px;flex:none;border-radius:8px;background:var(--swatch);border:1px solid #00000012}
+.theme-card{gap:14px}
+@media(max-width:640px){.quick-colors{grid-template-columns:repeat(2,minmax(0,1fr))}.color-setting{align-items:center}}
+
 </style>
 
 </head>
@@ -554,6 +569,7 @@ main.wrap .foot{max-width:100%}
         <div class="label" style="margin-bottom:6px">Hôm nay gắn với mục tiêu</div>
         <div class="chips" id="chips"></div>
       </div>
+      <div class="sticker-tools"><span class="label">Thêm chút đáng yêu</span><button class="btn sm" id="stickerToggle" type="button" aria-expanded="false">♡ Sticker</button><div class="sticker-tray" id="stickerTray" hidden aria-label="Chọn sticker"></div></div>
       <textarea class="field" id="text" rows="9" maxlength="30000" placeholder="Hôm nay bạn đã làm gì, gặp ai, nghĩ gì…"></textarea>
       <div class="hide-focus">
         <div class="label" style="margin-bottom:10px">Ảnh của ngày <span id="photoCount"></span></div>
@@ -812,6 +828,17 @@ function ensureYear(y) {
 function applyPrefs() {
   const r = document.documentElement, p = S.prefs;
   r.dataset.accent = p.accent; r.dataset.paper = p.paper; r.dataset.font = p.font;
+  r.dataset.theme = p.theme || 'light';
+  if (p.bgColor) {
+    r.style.setProperty('--bg', p.bgColor);
+    r.style.setProperty('--surface', 'color-mix(in srgb,' + p.bgColor + ' 88%, white)');
+    r.style.setProperty('--soft', 'color-mix(in srgb,' + p.bgColor + ' 76%, #9b795b)');
+    r.style.setProperty('--line', 'color-mix(in srgb,' + p.bgColor + ' 68%, #8b7058)');
+  } else {
+    r.style.removeProperty('--bg'); r.style.removeProperty('--surface'); r.style.removeProperty('--soft'); r.style.removeProperty('--line');
+  }
+  if (p.accentColor) { r.style.setProperty('--accent', p.accentColor); r.style.setProperty('--acc-light', p.accentColor); }
+  else { r.style.removeProperty('--accent'); r.style.removeProperty('--acc-light'); }
   $('#lockNow').hidden = !p.pin;
 }
 async function savePrefs(patch) {
@@ -1520,11 +1547,18 @@ function buildSettings() {
   const box = $('#setBody'); box.textContent = '';
   const swatch = (id, name, col) => h('button', { class: 'sw', type: 'button', 'aria-label': name, 'aria-pressed': String(S.prefs.accent === id), style: `background:${col}`, onclick: () => { savePrefs({ accent: id }); buildSettings(); } });
   const opt = (key, id, label) => h('button', { class: 'btn', type: 'button', 'aria-pressed': String(S.prefs[key] === id), onclick: () => { savePrefs({ [key]: id }); buildSettings(); } }, label);
-  box.append(h('div', { class: 'card' }, h('h3', null, 'Giao diện'),
-    h('div', null, h('div', { class: 'label', style: 'margin-bottom:8px' }, 'Màu nhấn'), h('div', { class: 'swatches' }, swatch('blue', 'Xanh cobalt', '#2437FF'), swatch('green', 'Xanh rừng', '#0F7B4F'), swatch('pink', 'Hồng đào', '#C81E64'), swatch('amber', 'Hổ phách', '#B34A00'))),
+  const bgPicker = h('input', { class: 'color-picker', type: 'color', value: S.prefs.bgColor || '#F4EFE6', 'aria-label': 'Chọn màu nền', oninput: ev => savePrefs({ bgColor: ev.target.value }) });
+  const accentPicker = h('input', { class: 'color-picker', type: 'color', value: S.prefs.accentColor || '#98745A', 'aria-label': 'Chọn màu nhấn', oninput: ev => savePrefs({ accentColor: ev.target.value }) });
+  const resetColors = h('button', { class: 'btn sm', type: 'button', onclick: () => { savePrefs({ bgColor: null, accentColor: null, accent: 'amber', theme: 'light' }); buildSettings(); } }, 'Đặt lại màu mặc định');
+  box.append(h('div', { class: 'card theme-card' }, h('h3', null, 'Giao diện của bạn'),
+    h('div', { class: 'color-setting' }, h('div', null, h('strong', null, 'Màu nền'), h('p', { class: 'note' }, 'Chọn màu nền cho toàn bộ cuốn nhật ký.')), bgPicker),
+    h('div', { class: 'quick-colors' }, ...[['Kem giấy','#F4EFE6'],['Hồng phấn','#F7E8E8'],['Xanh sage','#E5EBDD'],['Xanh trời','#E6EFF5'],['Lavender','#EEE9F6'],['Trắng ngà','#FAF8F2']].map(([n,v])=>h('button',{class:'quick-color',type:'button','aria-label':n,title:n,style:'--swatch:'+v,onclick:()=>savePrefs({bgColor:v})},h('i',null),h('span',null,n)))),
+    h('div', { class: 'color-setting' }, h('div', null, h('strong', null, 'Màu nhấn'), h('p', { class: 'note' }, 'Dùng cho nút bấm, tiến độ và điểm nhấn.')), accentPicker),
+    h('div', null, h('div', { class: 'label', style: 'margin-bottom:8px' }, 'Bảng màu có sẵn'), h('div', { class: 'swatches' }, swatch('blue', 'Xanh cobalt', '#2437FF'), swatch('green', 'Xanh sage', '#788A68'), swatch('pink', 'Hồng đào', '#B98583'), swatch('amber', 'Nâu caramel', '#A77A4F'))),
+    resetColors,
     h('div', null, h('div', { class: 'label', style: 'margin-bottom:8px' }, 'Trang giấy'), h('div', { class: 'opts' }, opt('paper', 'plain', 'Trơn'), opt('paper', 'lined', 'Kẻ dòng'), opt('paper', 'grid', 'Kẻ ô'))),
     h('div', null, h('div', { class: 'label', style: 'margin-bottom:8px' }, 'Kiểu chữ khi viết'), h('div', { class: 'opts' }, opt('font', 'sans', 'Mặc định'), opt('font', 'hand', 'Viết tay'), opt('font', 'serif', 'Chữ sách'))),
-    h('p', { class: 'note' }, 'Thay đổi áp dụng ngay cho trang viết và được nhớ cho lần sau.')));
+    h('p', { class: 'note' }, 'Màu sắc được lưu vào cài đặt tài khoản và đồng bộ trên các thiết bị.')));
   // PIN
   const pin = S.prefs.pin, pinMsg = h('div', { class: 'err', 'aria-live': 'polite' });
   if (!pin) {
@@ -1561,6 +1595,18 @@ function buildSettings() {
     h('div', { class: 'fr2' }, h('button', { class: 'btn', type: 'button', disabled: !S.dl, onclick: () => openPdf(`${CUR_YEAR}-01-01`, todayStr()) }, 'Xuất PDF theo khoảng ngày…')),
     h('div', { class: 'fr2' }, h('button', { class: 'btn', type: 'button', onclick: () => fileIn.click() }, 'Khôi phục từ file sao lưu'), fileIn),
     h('div', { id: 'restoreBox' }), bk));
+}
+
+/* ====================== sticker picker ====================== */
+const STICKERS = ['🌷','🌸','🌼','🌻','🪻','🍀','🌿','🪴','🧸','🐻','🐰','🐱','🐣','🦋','🐝','🍓','🍒','🍑','🍰','🧁','🍵','☕','🎀','💌','💗','💕','✨','⭐','🌙','☁️','🌈','🫧','🕯️','📚','🎧','🧺','🪞','🤎'];
+const stickerTray = $('#stickerTray'), stickerToggle = $('#stickerToggle');
+if (stickerTray && stickerToggle) {
+  STICKERS.forEach(s => stickerTray.append(h('button',{class:'sticker',type:'button','aria-label':'Chèn '+s,title:'Chèn '+s,onclick:()=>{
+    const ta=$('#text'), a=ta.selectionStart, b=ta.selectionEnd, v=ta.value;
+    ta.value=v.slice(0,a)+s+v.slice(b); ta.focus(); ta.setSelectionRange(a+s.length,a+s.length);
+    ta.dispatchEvent(new Event('input',{bubbles:true}));
+  }},s)));
+  stickerToggle.onclick=()=>{const open=stickerTray.hidden;stickerTray.hidden=!open;stickerToggle.setAttribute('aria-expanded',String(open));};
 }
 
 /* ====================== hộp thoại chung ====================== */
