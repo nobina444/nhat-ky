@@ -1547,8 +1547,8 @@ function buildSettings() {
   const box = $('#setBody'); box.textContent = '';
   const swatch = (id, name, col) => h('button', { class: 'sw', type: 'button', 'aria-label': name, 'aria-pressed': String(S.prefs.accent === id), style: `background:${col}`, onclick: () => { savePrefs({ accent: id }); buildSettings(); } });
   const opt = (key, id, label) => h('button', { class: 'btn', type: 'button', 'aria-pressed': String(S.prefs[key] === id), onclick: () => { savePrefs({ [key]: id }); buildSettings(); } }, label);
-  const bgPicker = h('input', { class: 'color-picker', type: 'color', value: S.prefs.bgColor || '#F4EFE6', 'aria-label': 'Chọn màu nền', oninput: ev => savePrefs({ bgColor: ev.target.value }) });
-  const accentPicker = h('input', { class: 'color-picker', type: 'color', value: S.prefs.accentColor || '#98745A', 'aria-label': 'Chọn màu nhấn', oninput: ev => savePrefs({ accentColor: ev.target.value }) });
+  const bgPicker = h('input', { class: 'color-picker', type: 'color', value: S.prefs.bgColor || '#F4EFE6', 'aria-label': 'Chọn màu nền', onchange: ev => savePrefs({ bgColor: ev.target.value }) });
+  const accentPicker = h('input', { class: 'color-picker', type: 'color', value: S.prefs.accentColor || '#98745A', 'aria-label': 'Chọn màu nhấn', onchange: ev => savePrefs({ accentColor: ev.target.value }) });
   const resetColors = h('button', { class: 'btn sm', type: 'button', onclick: () => { savePrefs({ bgColor: null, accentColor: null, accent: 'amber', theme: 'light' }); buildSettings(); } }, 'Đặt lại màu mặc định');
   box.append(h('div', { class: 'card theme-card' }, h('h3', null, 'Giao diện của bạn'),
     h('div', { class: 'color-setting' }, h('div', null, h('strong', null, 'Màu nền'), h('p', { class: 'note' }, 'Chọn màu nền cho toàn bộ cuốn nhật ký.')), bgPicker),
