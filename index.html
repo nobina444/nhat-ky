@@ -1534,45 +1534,7 @@ async function exportBook(year) {
       return `<article><div class="d">${esc(fLong.format(parse(e.date)))}${mo ? ' · ' + mo.emoji + ' ' + esc(mo.label) : ''}</div>${e.title ? `<h2>${esc(e.title)}</h2>` : ''}${(e.text || '').split(/\n+/).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('')}${ph ? `<div class="ph">${ph}</div>` : ''}</article>`;
     }).join('');
     const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nhật ký ${year}</title><style>body{font-family:Georgia,'Times New Roman',serif;max-width:680px;margin:0 auto;padding:40px 20px;color:#1b1b1b;line-height:1.7}.cover{min-height:70vh;display:flex;flex-direction:column;justify-content:center;border-bottom:2px solid #1b1b1b;margin-bottom:40px}.cover h1{font-size:4rem;margin:0}.cover p{color:#555;font-family:system-ui,sans-serif}article{margin:0 0 46px;page-break-inside:avoid}.d{font-family:system-ui,sans-serif;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:#777}h2{margin:.2em 0 .4em;font-size:1.5rem}p{margin:.5em 0}.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:14px}figure{margin:0}img{width:100%;height:auto;display:block}figcaption{font-size:.85rem;color:#555;text-align:center;margin-top:4px}@media print{body{padding:0}.cover{min-height:90vh;page-break-after:always}}</style></head><body><div class="cover"><h1>Nhật ký ${year}</h1><p>${es.length} ngày · ${nf(words)} từ · ${Object.keys(photos).length} ảnh</p></div>${pages}
-<script>
-(() => {
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch(err => console.warn('[MyDiary365] Service worker:', err));
-    });
-  }
-  const btn = document.getElementById('installAppBtn');
-  if (!btn) return;
-  let installPrompt = null;
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
-  window.addEventListener('beforeinstallprompt', event => {
-    event.preventDefault();
-    installPrompt = event;
-    btn.hidden = false;
-    btn.textContent = 'Cài ứng dụng';
-  });
-  window.addEventListener('appinstalled', () => {
-    installPrompt = null;
-    btn.hidden = true;
-  });
-  if (isIOS && !window.navigator.standalone) {
-    btn.hidden = false;
-    btn.textContent = 'Cách cài app';
-  }
-  btn.addEventListener('click', async () => {
-    if (installPrompt) {
-      installPrompt.prompt();
-      const result = await installPrompt.userChoice;
-      if (result && result.outcome === 'accepted') btn.hidden = true;
-      installPrompt = null;
-    } else if (isIOS) {
-      alert('Để cài MyDiary365 trên iPhone/iPad:\\n1. Mở trang này bằng Safari.\\n2. Nhấn nút Chia sẻ.\\n3. Chọn Thêm vào MH chính (Add to Home Screen).\\n4. Nhấn Thêm.');
-    } else {
-      alert('Mở menu trình duyệt và chọn Cài đặt ứng dụng (Install app) hoặc Thêm vào màn hình chính (Add to Home screen).');
-    }
-  });
-})();
-</script>
+
 </body></html>`;
     const ok = await saveFile(`nhat-ky-${year}.html`, new Blob([html], { type: 'text/html' }), bk);
     if (ok) setBk(`Đã xuất sách năm ${year} (${es.length} trang). Mở file bằng trình duyệt rồi in hoặc lưu thành PDF.`);
@@ -1904,6 +1866,45 @@ applyPrefs();
 if (S.prefs.pin) lock();
 paintDateHead(); fillForm(null); paintHeadStats(); route();
 connect();
+})();
+</script>
+<script>
+(() => {
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(err => console.warn('[MyDiary365] Service worker:', err));
+    });
+  }
+  const btn = document.getElementById('installAppBtn');
+  if (!btn) return;
+  let installPrompt = null;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    installPrompt = event;
+    btn.hidden = false;
+    btn.textContent = 'Cài ứng dụng';
+  });
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    btn.hidden = true;
+  });
+  if (isIOS && !window.navigator.standalone) {
+    btn.hidden = false;
+    btn.textContent = 'Cách cài app';
+  }
+  btn.addEventListener('click', async () => {
+    if (installPrompt) {
+      installPrompt.prompt();
+      const result = await installPrompt.userChoice;
+      if (result && result.outcome === 'accepted') btn.hidden = true;
+      installPrompt = null;
+    } else if (isIOS) {
+      alert('Để cài MyDiary365 trên iPhone/iPad:\\n1. Mở trang này bằng Safari.\\n2. Nhấn nút Chia sẻ.\\n3. Chọn Thêm vào MH chính (Add to Home Screen).\\n4. Nhấn Thêm.');
+    } else {
+      alert('Mở menu trình duyệt và chọn Cài đặt ứng dụng (Install app) hoặc Thêm vào màn hình chính (Add to Home screen).');
+    }
+  });
 })();
 </script>
 </body>
