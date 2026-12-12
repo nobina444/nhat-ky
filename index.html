@@ -845,7 +845,7 @@ async function savePrefs(patch) {
   S.prefs = { ...S.prefs, ...patch };
   try { localStorage.setItem('nhatky-prefs', JSON.stringify(S.prefs)); } catch (e) {}
   applyPrefs();
-  try { await ready; await store.putPrefs(S.prefs); } catch (e) { setConn('Không lưu được cài đặt', 'warn'); }
+  try { await ready; await store.putPrefs(S.prefs); } catch (e) { console.warn('[MyDiary365] Không đồng bộ được cài đặt lên cloud:', e); }
 }
 async function sha(t) {
   try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
