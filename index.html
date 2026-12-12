@@ -578,7 +578,7 @@ main.wrap .foot{max-width:100%}
         <input type="file" id="file" accept="image/*" multiple hidden>
       </div>
       <div class="row"><span class="save" id="saveState" aria-live="polite"></span><span class="save" id="wordCount"></span></div>
-      <div class="btnrow hide-focus"><button class="btn primary" id="postBtn" type="button">Đăng bài</button><button class="btn" id="pdfDay" type="button">Xuất PDF ngày này</button></div>
+      <div class="btnrow hide-focus"><button class="btn primary" id="postBtn" type="button">Hoàn tất</button><button class="btn" id="pdfDay" type="button">Xuất PDF ngày này</button></div>
     </div>
     <button class="btn primary exitfocus" id="exitFocus" type="button" hidden>Thoát tập trung</button>
   </section>
@@ -1624,109 +1624,15 @@ function openSheet(id, title, build) {
 function closeSheet(id) { const d = $(id); d.hidden = true; d.textContent = ''; if (id === '#postDlg') postState = null; }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet('#postDlg'); closeSheet('#pdfDlg'); } });
 
-/* ====================== đăng bài (ảnh bài đăng + sao chép) ====================== */
-let postState = null;
-const wrapParas = (x, text, maxW) => String(text).split('\n').flatMap(p => p.trim() ? wrapLines(x, p, maxW) : ['']);
-function postLayout(n, CW, imgs) {
-  const g = 8;
-  if (n === 1) { const im = imgs[0], ar = im ? im.height / im.width : 1; return [{ x: 0, y: 0, w: CW, h: Math.round(Math.min(CW * ar, 920)) }]; }
-  if (n === 2) { const s = (CW - g) / 2; return [{ x: 0, y: 0, w: s, h: s * 1.1 }, { x: s + g, y: 0, w: s, h: s * 1.1 }]; }
-  if (n === 3) { const s = (CW - g) / 2; return [{ x: 0, y: 0, w: CW, h: CW * .6 }, { x: 0, y: CW * .6 + g, w: s, h: s * .8 }, { x: s + g, y: CW * .6 + g, w: s, h: s * .8 }]; }
-  const s = (CW - g) / 2; return [0, 1, 2, 3].map(i => ({ x: (i % 2) * (s + g), y: Math.floor(i / 2) * (s + g), w: s, h: s }));
-}
-async function drawPost(st) {
-  const W = 1080, P = 56, CW = W - 2 * P, ink = '#1C1E21', grey = '#65676B';
-  try { await Promise.all([document.fonts.load('600 40px "Be Vietnam Pro"'), document.fonts.load('400 40px "Be Vietnam Pro"')]); } catch (e) {}
-  const on = st.photos.filter(p => p.on && p.img), shown = on.slice(0, 4), extra = on.length - shown.length;
-  const t = document.createElement('canvas').getContext('2d');
-  t.font = '400 42px ' + BODYF;
-  let lines = st.caption.trim() ? wrapParas(t, st.caption.trim(), CW) : [];
-  if (lines.length > 16) { lines = lines.slice(0, 16); lines[15] = lines[15].replace(/\s+\S*$/, '') + '… Xem thêm'; }
-  const rects = shown.length ? postLayout(shown.length, CW, shown.map(p => p.img)) : [];
-  const photoH = rects.length ? Math.max(...rects.map(r => r.y + r.h)) : 0;
-  const headH = 130, textH = lines.length ? lines.length * 62 + 24 : 0, photoBlock = photoH ? photoH + 24 : 0, foot = 100;
-  const cardH = 36 + headH + textH + photoBlock + foot, H = 40 + cardH + 90;
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d'); x.textBaseline = 'top';
-  x.fillStyle = '#E9ECEF'; x.fillRect(0, 0, W, H);
-  x.fillStyle = '#FFFFFF'; rr(x, 24, 40, W - 48, cardH, 28);
-  let y = 40 + 36;
-  const name = (st.name || 'Tôi').trim() || 'Tôi';
-  x.fillStyle = '#2437FF'; x.beginPath(); x.arc(P + 36, y + 40, 36, 0, Math.PI * 2); x.fill();
-  x.fillStyle = '#fff'; x.font = '700 38px ' + BODYF; x.textAlign = 'center'; x.fillText(name.charAt(0).toUpperCase(), P + 36, y + 20); x.textAlign = 'left';
-  x.fillStyle = ink; x.font = '700 38px ' + BODYF; x.fillText(name.slice(0, 28), P + 92, y + 2);
-  const sub = [st.showDate ? fLong.format(parse(st.date)) + ', ' + st.date.slice(0, 4) : '', st.showMood && st.mood ? `đang cảm thấy ${st.mood.emoji} ${st.mood.label.toLowerCase()}` : ''].filter(Boolean).join(' · ');
-  x.fillStyle = grey; x.font = '400 28px ' + BODYF; x.fillText(sub.slice(0, 70), P + 92, y + 50);
-  y += headH;
-  x.fillStyle = ink; x.font = '400 42px ' + BODYF; lines.forEach((l, i) => x.fillText(l, P, y + i * 62)); y += textH;
-  rects.forEach((r, i) => {
-    const im = shown[i].img, rx = P + r.x, ry = y + r.y;
-    x.save(); x.beginPath(); if (x.roundRect) x.roundRect(rx, ry, r.w, r.h, 12); else x.rect(rx, ry, r.w, r.h); x.clip();
-    const k = Math.max(r.w / im.width, r.h / im.height), iw = im.width * k, ih = im.height * k;
-    x.drawImage(im, rx + (r.w - iw) / 2, ry + (r.h - ih) / 2, iw, ih);
-    if (i === 3 && extra > 0) { x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(rx, ry, r.w, r.h); x.fillStyle = '#fff'; x.font = '700 90px ' + BODYF; x.textAlign = 'center'; x.fillText('+' + extra, rx + r.w / 2, ry + r.h / 2 - 50); x.textAlign = 'left'; }
-    x.restore();
-  });
-  y += photoBlock;
-  x.fillStyle = '#CED0D4'; x.fillRect(P, y + 6, CW, 2);
-  x.fillStyle = grey; x.font = '600 32px ' + BODYF; x.textAlign = 'center';
-  ['👍 Thích', '💬 Bình luận', '↗ Chia sẻ'].forEach((l, i) => x.fillText(l, P + CW / 6 + i * CW / 3, y + 40));
-  x.textAlign = 'center'; x.font = '400 24px ' + BODYF; x.fillText('Nhật ký của tôi', W / 2, H - 56);
-  return new Promise(res => c.toBlob(res, 'image/png'));
-}
-async function openPost() {
-  if (S.dirty) await saveNow();
-  const f = S.form;
-  if (!f.title.trim() && !f.text.trim() && !f.photos.length) { $('#saveState').textContent = 'Hãy viết gì đó trước khi đăng.'; return; }
-  const mo = moodOf(f.mood);
-  let cap = [f.title.trim(), f.text.trim()].filter(Boolean).join('\n\n'); if (cap.length > 1200) cap = cap.slice(0, 1200).replace(/\s+\S*$/, '') + '…';
-  const st = postState = { date: S.date, name: S.prefs.displayName || '', caption: cap, showDate: true, showMood: !!mo, mood: mo, photos: f.photos.map(p => ({ id: p.id, thumb: p.thumb, caption: p.caption, on: true, img: null })), url: '', timer: 0 };
-  let prev, status;
-  const refresh = async () => {
-    clearTimeout(st.timer);
-    st.timer = setTimeout(async () => {
-      if (postState !== st) return;
-      status.textContent = 'Đang vẽ bài đăng…';
-      const blob = await drawPost(st);
-      if (postState !== st || !blob) return;
-      if (st.url) URL.revokeObjectURL(st.url);
-      st.url = URL.createObjectURL(blob); st.blob = blob; prev.src = st.url; status.textContent = '';
-    }, 250);
-  };
-  openSheet('#postDlg', 'Đăng bài', sheet => {
-    prev = h('img', { class: 'postprev', alt: 'Xem trước bài đăng' });
-    status = h('p', { class: 'note', 'aria-live': 'polite' }, 'Đang chuẩn bị ảnh…');
-    const nameIn = h('input', { class: 'field', value: st.name, maxlength: 28, placeholder: 'Tên hiển thị trên bài đăng', 'aria-label': 'Tên hiển thị', oninput: e => { st.name = e.target.value; refresh(); }, onchange: e => savePrefs({ displayName: e.target.value.trim() }) });
-    const capIn = h('textarea', { class: 'field', rows: 6, maxlength: 1500, 'aria-label': 'Nội dung bài đăng', oninput: e => { st.caption = e.target.value; refresh(); } }); capIn.value = st.caption;
-    const chips = h('div', { class: 'pchips' }, st.photos.map(p => h('button', { class: 'pchip', type: 'button', 'aria-pressed': 'true', 'aria-label': 'Chọn hoặc bỏ ảnh', onclick: ev => { p.on = !p.on; ev.currentTarget.setAttribute('aria-pressed', String(p.on)); refresh(); } }, safeImg(p.thumb) ? h('img', { src: p.thumb, alt: '' }) : null)));
-    const chk = (label, key, dis) => h('label', null, h('input', { type: 'checkbox', checked: !!st[key], disabled: !!dis, onchange: e => { st[key] = e.target.checked; refresh(); } }), label);
-    const note = h('p', { class: 'note', 'aria-live': 'polite' });
-    const copy = async () => {
-      try { await navigator.clipboard.writeText(st.caption); note.textContent = 'Đã sao chép nội dung. Dán vào ô soạn bài.'; }
-      catch (e) { capIn.focus(); capIn.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} note.textContent = ok ? 'Đã sao chép nội dung.' : 'Trình duyệt chưa cho sao chép tự động. Nội dung đã được chọn sẵn, hãy nhấn Ctrl+C.'; }
-    };
-    sheet.append(prev, status,
-      h('div', null, h('div', { class: 'label', style: 'margin-bottom:6px' }, 'Tên hiển thị'), nameIn),
-      h('div', null, h('div', { class: 'label', style: 'margin-bottom:6px' }, 'Nội dung'), capIn),
-      st.photos.length ? h('div', null, h('div', { class: 'label', style: 'margin-bottom:6px' }, 'Ảnh đưa vào bài (tối đa 4 ảnh hiển thị)'), chips) : null,
-      h('div', { class: 'checks' }, chk('Hiện ngày', 'showDate'), chk('Hiện tâm trạng', 'showMood', !mo)),
-      h('div', { class: 'btnrow' },
-        h('button', { class: 'btn primary', type: 'button', disabled: !S.dl, onclick: async () => { if (!st.blob) return; const ok = await saveFile(`bai-dang-${st.date}.png`, st.blob, note); if (ok) note.textContent = 'Đã lưu ảnh bài đăng. Giờ bạn có thể đăng lên mạng xã hội.'; } }, 'Lưu ảnh bài đăng'),
-        h('button', { class: 'btn', type: 'button', onclick: copy }, 'Sao chép nội dung'),
-        h('a', { class: 'btn', href: 'https://www.facebook.com/', target: '_blank', rel: 'noopener noreferrer' }, 'Mở Facebook')),
-      note,
-      h('p', { class: 'note' }, 'Trang này không thể tự đăng thay bạn. Hãy lưu ảnh hoặc sao chép nội dung, rồi đăng ở ứng dụng bạn muốn (Facebook, Zalo, Instagram…). Chỉ những gì bạn chọn ở đây mới xuất hiện trong ảnh.'),
-      !S.dl ? h('p', { class: 'note' }, 'Chế độ xem này không hỗ trợ tải file. Hãy mở trang trong trình duyệt hoặc ứng dụng Claude để lưu ảnh.') : null);
-  });
-  // tải ảnh gốc để bài đăng nét hơn
-  await Promise.all(st.photos.map(async p => {
-    let im = null;
-    try { const d = await store.getPhoto(p.id); if (d && safeImg(d.data)) im = await loadImgSrc(d.data); } catch (e) {}
-    p.img = im || (safeImg(p.thumb) ? await loadImgSrc(p.thumb) : null);
-  }));
-  if (postState === st) refresh();
-}
-$('#postBtn').onclick = openPost;
+/* ====================== hoàn tất viết nhật ký ====================== */
+$('#postBtn').textContent = 'Hoàn tất';
+$('#postBtn').setAttribute('aria-label', 'Hoàn tất và lưu nhật ký');
+$('#postBtn').onclick = async () => {
+  await saveNow();
+  if (!S.dirty) {
+    $('#saveState').textContent = 'Đã hoàn tất nhật ký này ✓';
+  }
+};
 
 /* ====================== xuất PDF ====================== */
 function pdfFromJpegs(pages) {
