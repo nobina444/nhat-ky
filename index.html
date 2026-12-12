@@ -1026,14 +1026,19 @@ function scaled(src, max, q) {
   return { data: c.toDataURL('image/jpeg', q), w, h: hh };
 }
 async function processFile(file) {
+  if (!file || !file.type || !file.type.startsWith('image/')) throw new Error('Vui lòng chọn tệp hình ảnh.');
+  if (file.size > 25 * 1024 * 1024) throw new Error('Ảnh gốc quá lớn (trên 25 MB). Hãy chọn ảnh nhỏ hơn.');
   const bmp = await loadBitmap(file);
-  let full;
-  for (let m = 1280; m >= 640; m -= 160) {
-    for (let q = 0.78; q >= 0.5; q -= 0.1) { full = scaled(bmp, m, q); if (full.data.length <= 190000) break; }
-    if (full.data.length <= 190000) break;
+  let full = null;
+  for (const maxSide of [1920, 1600, 1280, 1024, 800, 640]) {
+    for (const quality of [0.82, 0.72, 0.62, 0.52, 0.42, 0.34]) {
+      full = scaled(bmp, maxSide, quality);
+      if (full.data.length <= 900000) break;
+    }
+    if (full && full.data.length <= 900000) break;
   }
-  if (full.data.length > 230000) throw new Error('Ảnh quá nặng, hãy chọn ảnh khác');
-  return { full, thumb: scaled(bmp, 360, 0.62).data };
+  if (!full || full.data.length > 1100000) throw new Error('Không thể nén ảnh xuống dung lượng phù hợp. Hãy thử ảnh khác.');
+  return { full, thumb: scaled(bmp, 420, 0.68).data };
 }
 async function addFiles(files) {
   const date = S.date, room = MAX_PHOTOS - S.form.photos.length;
@@ -1048,7 +1053,7 @@ async function addFiles(files) {
       if (S.date !== date) { store.delPhoto(id).catch(() => {}); $('#saveState').textContent = 'Bạn đã đổi ngày, ảnh chưa được thêm.'; return; }
       S.form.photos.push({ id, caption: '', thumb: r.thumb });
       paintPhotos(); touch();
-    } catch (e) { $('#saveState').textContent = (e && e.message) || 'Không thêm được ảnh'; }
+    } catch (e) { console.error('[MyDiary365] Photo upload failed:', e); $('#saveState').textContent = 'Không thêm được ảnh: ' + ((e && e.message) || 'Lỗi không rõ'); }
   }
 }
 $('#drop').onclick = () => $('#file').click();
