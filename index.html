@@ -397,6 +397,30 @@ body.locked main,body.locked nav,body.locked header.top{visibility:hidden}
   </div>
 </div>
 
+
+<div id="authGate" style="position:fixed;inset:0;z-index:99999;background:var(--bg,#f7f5f0);display:grid;place-items:center;padding:22px">
+  <div style="width:min(420px,100%);background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:20px;padding:28px;box-shadow:0 12px 40px #0001">
+    <div style="font-size:28px;font-weight:700;margin-bottom:6px">Nhật ký của bạn</div>
+    <p style="color:var(--muted,#777);margin:0 0 22px">Đăng nhập để lưu và đồng bộ nhật ký riêng tư.</p>
+    <div style="display:flex;gap:8px;margin-bottom:18px">
+      <button id="authTabIn" class="btn primary" type="button">Đăng nhập</button>
+      <button id="authTabUp" class="btn" type="button">Tạo tài khoản</button>
+    </div>
+    <form id="authForm">
+      <label class="label" for="authEmail">Email</label>
+      <input class="field" id="authEmail" type="email" required autocomplete="email" placeholder="you@example.com" style="width:100%;margin:6px 0 14px">
+      <label class="label" for="authPassword">Mật khẩu</label>
+      <input class="field" id="authPassword" type="password" required minlength="6" autocomplete="current-password" placeholder="Ít nhất 6 ký tự" style="width:100%;margin:6px 0 16px">
+      <button id="authSubmit" class="btn primary" type="submit" style="width:100%">Đăng nhập</button>
+    </form>
+    <p id="authMessage" role="status" style="font-size:14px;line-height:1.5;margin:14px 0 0;color:var(--muted,#777)"></p>
+  </div>
+</div>
+<div id="accountBar" style="position:fixed;right:14px;top:12px;z-index:1000;display:none;gap:8px;align-items:center;background:var(--card,#fff);padding:7px 10px;border:1px solid var(--line,#ddd);border-radius:999px;font-size:12px">
+  <span id="accountEmail"></span><button id="signOutBtn" class="btn sm" type="button">Đăng xuất</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script>
 (() => {
 'use strict';
@@ -453,24 +477,42 @@ const PROMPTS = [
 
 /* ====================== kho lưu trữ ====================== */
 function makeDb(db, id) {
-  const base = 'data/users/' + id + '/lists/';
-  const col = n => db.collection(base + n);
-  return {
-    kind: 'db',
-    subEntries: (y, cb, err) => col('entries').where('date', '>=', y + '-01-01').where('date', '<=', y + '-12-31').onSnapshot(s => cb(s.docs.map(d => d.data())), err),
-    subGoals: (cb, err) => col('goals').onSnapshot(s => cb(s.docs.map(d => ({ ...d.data(), id: d.id }))), err),
-    getAllEntries: async () => (await col('entries').get()).docs.map(d => d.data()),
-    getByDates: async dates => dates.length ? (await col('entries').where('date', 'in', dates).get()).docs.map(d => d.data()) : [],
-    putEntry: (date, d) => col('entries').doc(date).set(d),
-    delEntry: date => col('entries').doc(date).delete(),
-    putPhoto: (pid, d) => col('photos').doc(pid).set(d),
-    getPhoto: async pid => { const s = await col('photos').doc(pid).get(); return s.exists ? s.data() : null; },
-    delPhoto: pid => col('photos').doc(pid).delete(),
-    putGoal: (gid, d) => col('goals').doc(gid).set(d),
-    delGoal: gid => col('goals').doc(gid).delete(),
-    getPrefs: async () => { const s = await col('settings').doc('prefs').get(); return s.exists ? s.data() : null; },
-    putPrefs: d => col('settings').doc('prefs').set(d)
+  const refreshEntries = async (y, cb) => {
+    const { data, error } = await db.from('diary_entries').select('*').eq('user_id', id).gte('entry_date', y+'-01-01').lte('entry_date', y+'-12-31');
+    if (error) throw error;
+    cb((data || []).map(r => ({ ...r.content, date: r.entry_date })));
   };
+  const entrySubs = new Map(), goalSubs = new Set();
+  const notifyEntries = async () => { for (const [y, cb] of entrySubs) { try { await refreshEntries(y, cb); } catch(e) { console.error(e); } } };
+  const notifyGoals = async () => { for (const cb of goalSubs) { try { const gs=await api.getGoals(); cb(gs); } catch(e) { console.error(e); } } };
+  const photoPath = pid => id + '/' + pid + '.jpg';
+  const api = {
+    kind: 'supabase',
+    subEntries: (y, cb, err) => { entrySubs.set(y, cb); refreshEntries(y, cb).catch(err || console.error); return () => entrySubs.delete(y); },
+    subGoals: (cb, err) => { goalSubs.add(cb); api.getGoals().then(cb).catch(err || console.error); return () => goalSubs.delete(cb); },
+    getAllEntries: async () => { const {data,error}=await db.from('diary_entries').select('*').eq('user_id',id).order('entry_date'); if(error) throw error; return (data||[]).map(r=>({...r.content,date:r.entry_date})); },
+    getByDates: async dates => { if(!dates.length)return []; const {data,error}=await db.from('diary_entries').select('*').eq('user_id',id).in('entry_date',dates); if(error)throw error; return (data||[]).map(r=>({...r.content,date:r.entry_date})); },
+    putEntry: async (date, d) => { const {error}=await db.from('diary_entries').upsert({user_id:id,entry_date:date,content:d,updated_at:new Date().toISOString()},{onConflict:'user_id,entry_date'}); if(error)throw error; await notifyEntries(); },
+    delEntry: async date => { const {error}=await db.from('diary_entries').delete().eq('user_id',id).eq('entry_date',date); if(error)throw error; await notifyEntries(); },
+    putPhoto: async (pid, d) => {
+      const blob = await (await fetch(d.data)).blob(), path=photoPath(pid);
+      const {error:upErr}=await db.storage.from('diary-photos').upload(path,blob,{contentType:'image/jpeg',upsert:true}); if(upErr)throw upErr;
+      const {error}=await db.from('diary_photos').upsert({user_id:id,id:pid,storage_path:path,metadata:{date:d.date,w:d.w,h:d.h}},{onConflict:'user_id,id'}); if(error)throw error;
+    },
+    getPhoto: async pid => {
+      const {data:row,error}=await db.from('diary_photos').select('storage_path,metadata').eq('user_id',id).eq('id',pid).maybeSingle(); if(error)throw error; if(!row)return null;
+      const {data,error:dlErr}=await db.storage.from('diary-photos').download(row.storage_path); if(dlErr)throw dlErr;
+      const dataUrl=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(data);});
+      return {data:dataUrl,...row.metadata};
+    },
+    delPhoto: async pid => { const path=photoPath(pid); await db.storage.from('diary-photos').remove([path]); const {error}=await db.from('diary_photos').delete().eq('user_id',id).eq('id',pid); if(error)throw error; },
+    getGoals: async () => { const {data,error}=await db.from('diary_goals').select('*').eq('user_id',id); if(error)throw error; return (data||[]).map(r=>({...r.content,id:r.id})); },
+    putGoal: async (gid,d) => { const {error}=await db.from('diary_goals').upsert({user_id:id,id:gid,content:d,updated_at:new Date().toISOString()},{onConflict:'user_id,id'}); if(error)throw error; await notifyGoals(); },
+    delGoal: async gid => { const {error}=await db.from('diary_goals').delete().eq('user_id',id).eq('id',gid); if(error)throw error; await notifyGoals(); },
+    getPrefs: async () => { const {data,error}=await db.from('diary_settings').select('preferences').eq('user_id',id).maybeSingle(); if(error)throw error; return data?.preferences || null; },
+    putPrefs: async d => { const {error}=await db.from('diary_settings').upsert({user_id:id,preferences:d,updated_at:new Date().toISOString()},{onConflict:'user_id'}); if(error)throw error; }
+  };
+  return api;
 }
 function makeLocal() {
   const mem = { entries: {}, goals: {}, photos: {} };
@@ -1562,37 +1604,58 @@ function route() {
 window.addEventListener('hashchange', route);
 if (NOW.getMonth() === 11) $('#tabs a[data-tab="wrapped"]').classList.add('hl');
 
-async function connect() {
-  const timer = setTimeout(() => { if (!store) setConn('Chưa kết nối được kho dữ liệu…', 'warn'); }, 10000);
-  let db = null, id = null;
+const SUPABASE_URL = 'https://xcauakgmjostwoirovwb.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_B_XYGwq2whOvJeF_tXYdSA_e8CD9yCZ';
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let authMode = 'in';
+function authMessage(t, bad=false) { const el=$('#authMessage'); if(el){el.textContent=t;el.style.color=bad?'#b42318':'var(--muted,#777)';} }
+function setAuthMode(mode) {
+  authMode=mode; $('#authTabIn').className='btn'+(mode==='in'?' primary':''); $('#authTabUp').className='btn'+(mode==='up'?' primary':'');
+  $('#authSubmit').textContent=mode==='in'?'Đăng nhập':'Tạo tài khoản'; $('#authPassword').autocomplete=mode==='in'?'current-password':'new-password'; authMessage('');
+}
+$('#authTabIn').onclick=()=>setAuthMode('in');
+$('#authTabUp').onclick=()=>setAuthMode('up');
+$('#authForm').onsubmit=async e=>{
+  e.preventDefault(); const email=$('#authEmail').value.trim(),password=$('#authPassword').value;
+  $('#authSubmit').disabled=true; authMessage('Đang xử lý…');
   try {
-    if (window.claude && claude.use) {
-      const [d, u, dl] = await Promise.all([claude.use('db'), claude.use('user'), claude.use('downloads')]);
-      S.dl = dl || null;
-      if (d && u) { id = await u.id(); if (id) db = d; }
+    if(authMode==='up') {
+      const {data,error}=await supabaseClient.auth.signUp({email,password});
+      if(error)throw error;
+      if(!data.session) authMessage('Tài khoản đã được tạo. Hãy mở email để xác nhận, sau đó quay lại đăng nhập.');
+      else authMessage('Tạo tài khoản thành công.');
+    } else {
+      const {error}=await supabaseClient.auth.signInWithPassword({email,password}); if(error)throw error;
     }
-  } catch (e) {}
-  clearTimeout(timer);
-  store = db ? makeDb(db, id) : makeLocal();
-  setConn(db ? 'Riêng tư · đã kết nối' : 'Chế độ tạm: chỉ lưu trên trình duyệt này', db ? 'ok' : 'warn');
+  } catch(err) { authMessage(err.message||'Không thể xác thực tài khoản.',true); }
+  finally { $('#authSubmit').disabled=false; }
+};
+$('#signOutBtn').onclick=async()=>{ await saveNow(); await supabaseClient.auth.signOut(); };
+let activeUserId=null;
+async function startUserSession(user) {
+  if(!user || activeUserId===user.id)return;
+  activeUserId=user.id;
+  if(S.dirty) { S.dirty=false; }
+  yearSubs.clear(); yearData.clear(); S.goals=[];
+  store=makeDb(supabaseClient,user.id);
+  $('#authGate').style.display='none'; $('#accountBar').style.display='flex'; $('#accountEmail').textContent=user.email||'Tài khoản';
+  setConn('Đã đồng bộ cloud','ok');
   resolveReady(store);
   try {
-    const p = await store.getPrefs();
-    if (p) {
-      S.prefs = { ...PREF_DEF, ...p };
-      try { localStorage.setItem('nhatky-prefs', JSON.stringify(S.prefs)); } catch (e) {}
-      applyPrefs();
-      if (S.prefs.pin && !S.unlocked && !S.locked) lock();
-      if (!S.prefs.pin && S.locked) unlock();
-      if (S.tab === 'settings') buildSettings();
-    }
-  } catch (e) {}
-  paintBackupNote();
-  ensureYear(CUR_YEAR);
-  if (NOW.getMonth() === 0) ensureYear(CUR_YEAR - 1);
-  ensureYear(+S.date.slice(0, 4));
-  store.subGoals(gs => { S.goals = gs; renderChips(); if (S.tab === 'goals') renderGoals(); if (S.tab === 'wrapped' && !S.demo) renderWrapped(); }, () => setConn('Không đọc được mục tiêu', 'warn'));
+    const p=await store.getPrefs();
+    if(p){S.prefs={...PREF_DEF,...p};applyPrefs();if(S.prefs.pin&&!S.unlocked&&!S.locked)lock();if(S.tab==='settings')buildSettings();}
+  } catch(e){setConn('Không tải được cài đặt: '+e.message,'warn');}
+  ensureYear(CUR_YEAR); if(NOW.getMonth()===0)ensureYear(CUR_YEAR-1); ensureYear(+S.date.slice(0,4));
+  store.subGoals(gs=>{S.goals=gs;renderChips();if(S.tab==='goals')renderGoals();if(S.tab==='wrapped'&&!S.demo)renderWrapped();},e=>setConn('Không đọc được mục tiêu: '+e.message,'warn'));
   loadOtd();
+}
+supabaseClient.auth.onAuthStateChange((event,session)=>{ if(session?.user) setTimeout(()=>startUserSession(session.user),0); else if(event==='SIGNED_OUT'){activeUserId=null;store=null;$('#authGate').style.display='grid';$('#accountBar').style.display='none';setConn('Đã đăng xuất','warn');} });
+async function connect() {
+  try {
+    const {data,error}=await supabaseClient.auth.getSession(); if(error)throw error;
+    if(data.session?.user) await startUserSession(data.session.user);
+    else { $('#authGate').style.display='grid'; $('#accountBar').style.display='none'; setConn('Đăng nhập để đồng bộ','warn'); }
+  } catch(e) { $('#authGate').style.display='grid'; authMessage('Không kết nối được Supabase: '+e.message,true); setConn('Lỗi kết nối Supabase','warn'); }
 }
 
 applyPrefs();
