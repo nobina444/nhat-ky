@@ -838,7 +838,7 @@ const enqueue = (key, fn) => { const prev = queues.get(key) || Promise.resolve()
 /* ====================== trạng thái ====================== */
 const NOW = new Date();
 const CUR_YEAR = NOW.getFullYear();
-const PREF_DEF = { accent: 'blue', paper: 'plain', font: 'sans', pin: null };
+const PREF_DEF = { accent: 'blue', paper: 'plain', font: 'sans', pin: null, displayName: '' };
 let cachedPrefs = {};
 try { cachedPrefs = JSON.parse(localStorage.getItem('nhatky-prefs') || 'null') || {}; } catch (e) {}
 const S = {
@@ -957,7 +957,7 @@ function renderEntryView() {
   const card=h('article',{class:'entry-post'},
     h('div',{class:'entry-post-head'},
       h('div',{class:'entry-avatar'},'♡'),
-      h('div',{class:'entry-author'},h('strong',null,'MyDiary365'),h('span',null,date.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+savedTime+' · 🔒')),
+      h('div',{class:'entry-author'},h('strong',null,S.prefs.displayName || 'MyDiary365'),h('span',null,date.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+savedTime+' · 🔒')),
       h('button',{class:'entry-edit-top',type:'button','aria-label':'Chỉnh sửa nhật ký',onclick:()=>setEntryMode(true)},'•••')),
     f.title ? h('h2',{class:'entry-post-title'},f.title) : null,
     f.mood ? h('div',{class:'entry-post-mood'},'☁ Tâm trạng: '+f.mood) : null,
@@ -1624,6 +1624,23 @@ async function doRestore() {
 function buildSettings() {
   const box = $('#setBody'); box.textContent = '';
   const swatch = (id, name, col) => h('button', { class: 'sw', type: 'button', 'aria-label': name, 'aria-pressed': String(S.prefs.accent === id), style: `background:${col}`, onclick: () => { savePrefs({ accent: id }); buildSettings(); } });
+  const nicknameInput = h('input', { class: 'field', type: 'text', maxlength: 32, value: S.prefs.displayName || '', placeholder: 'Ví dụ: Mây, Nobina, Góc nhỏ của tôi…', 'aria-label': 'Biệt danh nhật ký' });
+  const nicknameMsg = h('p', { class: 'note', 'aria-live': 'polite' }, 'Tên này sẽ hiển thị ở phần đầu mỗi trang nhật ký thay cho MyDiary365.');
+  const saveNickname = async () => {
+    const name = nicknameInput.value.trim();
+    if (name.length > 32) { nicknameMsg.textContent = 'Biệt danh tối đa 32 ký tự.'; return; }
+    await savePrefs({ displayName: name });
+    nicknameMsg.textContent = name ? 'Đã lưu biệt danh: ' + name : 'Đã đặt lại tên hiển thị thành MyDiary365.';
+    renderEntryViewIfVisible();
+  };
+  nicknameInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); saveNickname(); } });
+  const renderEntryViewIfVisible = () => { if (!$('#entryView').hidden) renderEntryView(); };
+  box.append(h('div', { class: 'card nickname-card' },
+    h('h3', null, 'Tên nhật ký của bạn'),
+    h('p', { class: 'note' }, 'Đặt một biệt danh để xuất hiện trên các trang nhật ký đã lưu. Email đăng nhập của bạn vẫn được giữ nguyên.'),
+    nicknameInput,
+    h('div', { class: 'fr2' }, h('button', { class: 'btn primary', type: 'button', onclick: saveNickname }, 'Lưu biệt danh')),
+    nicknameMsg));
   const opt = (key, id, label) => h('button', { class: 'btn', type: 'button', 'aria-pressed': String(S.prefs[key] === id), onclick: () => { savePrefs({ [key]: id }); buildSettings(); } }, label);
   const bgPicker = h('input', { class: 'color-picker', type: 'color', value: S.prefs.bgColor || '#F4EFE6', 'aria-label': 'Chọn màu nền', onchange: ev => savePrefs({ bgColor: ev.target.value }) });
   const accentPicker = h('input', { class: 'color-picker', type: 'color', value: S.prefs.accentColor || '#98745A', 'aria-label': 'Chọn màu nhấn', onchange: ev => savePrefs({ accentColor: ev.target.value }) });
