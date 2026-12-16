@@ -540,12 +540,13 @@ main.wrap .foot{max-width:100%}
 /* Saved entry: private social-style journal post */
 #entryView{padding-top:8px}
 .entry-post{overflow:hidden;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:0 8px 26px rgba(64,45,28,.06)}
-.entry-post-head{display:flex;align-items:center;gap:11px;padding:16px 18px;border-bottom:1px solid var(--line)}
-.entry-avatar{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:50%;background:var(--soft);color:var(--accent);font-size:1.4rem}
-.entry-author{display:flex;flex-direction:column;gap:2px;min-width:0}
-.entry-author strong{font-size:.9rem;color:var(--fg)}
+.entry-post-head{display:flex;align-items:center;gap:11px;padding:15px 17px;border-bottom:1px solid var(--line)}
+.entry-avatar{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:50%;background:var(--soft);color:var(--accent);font-size:1.5rem;border:2px solid var(--line)}
+.entry-author{display:flex;flex-direction:column;gap:3px;min-width:0}
+.entry-author strong{font-size:.94rem;color:var(--fg)}
 .entry-author span{font-size:.75rem;color:var(--muted);text-transform:capitalize}
-.entry-private{margin-left:auto;white-space:nowrap;font-size:.72rem;color:var(--muted)}
+.entry-edit-top{margin-left:auto;align-self:flex-start;border:0;background:transparent;color:var(--muted);font-weight:800;letter-spacing:2px;font-size:1rem;padding:7px 9px;border-radius:9px;cursor:pointer}
+.entry-edit-top:hover{background:var(--soft);color:var(--fg)}
 .entry-post-title{margin:20px 20px 8px;font-size:1.35rem;line-height:1.35;color:var(--fg)}
 .entry-post-mood{margin:8px 20px;color:var(--muted);font-size:.82rem}
 .entry-post-text{padding:12px 20px 22px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1rem;line-height:1.85;color:var(--fg);min-height:35px}
@@ -554,7 +555,7 @@ main.wrap .foot{max-width:100%}
 .entry-post-photos img{display:block;width:100%;max-height:420px;object-fit:cover;border-radius:8px;cursor:zoom-in}
 .entry-post-photos figcaption{padding:5px 4px 8px;color:var(--muted);font-size:.78rem}
 .entry-post-tags{padding:0 20px 16px;color:var(--accent);font-size:.82rem}
-.entry-post-foot{padding:12px 18px;border-top:1px solid var(--line);font-size:.73rem;color:var(--muted)}
+.entry-post-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 18px;border-top:1px solid var(--line);font-size:.75rem;color:var(--muted)}
 .entry-view-actions{display:flex;justify-content:flex-end;gap:9px;padding-top:14px}
 #entryEditor[hidden],#entryView[hidden]{display:none!important}
 @media(max-width:640px){.entry-post{border-radius:15px}.entry-post-head{padding:13px}.entry-post-title{margin:16px 15px 6px;font-size:1.2rem}.entry-post-text{padding:10px 15px 18px;font-size:.96rem}.entry-post-photos{padding:0 8px 8px;gap:3px}.entry-post-photos img{max-height:300px}.entry-view-actions{position:sticky;bottom:82px;background:linear-gradient(transparent,var(--bg) 35%);padding:18px 0 8px}}
@@ -951,17 +952,21 @@ function renderEntryView() {
   if (!hasContent) { box.hidden=true; $('#entryEditor').hidden=false; return; }
   const date=parse(S.date);
   const stamp=S.stamp ? new Date(S.stamp) : new Date();
+  const savedTime = stamp.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
+  const wordTotal = countWords(f.text);
   const card=h('article',{class:'entry-post'},
     h('div',{class:'entry-post-head'},
       h('div',{class:'entry-avatar'},'♡'),
-      h('div',{class:'entry-author'},h('strong',null,'MyDiary365'),h('span',null,date.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))),
-      h('span',{class:'entry-private'},'🔒 Riêng tư')),
+      h('div',{class:'entry-author'},h('strong',null,'MyDiary365'),h('span',null,date.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+savedTime+' · 🔒')),
+      h('button',{class:'entry-edit-top',type:'button','aria-label':'Chỉnh sửa nhật ký',onclick:()=>setEntryMode(true)},'•••')),
     f.title ? h('h2',{class:'entry-post-title'},f.title) : null,
-    f.mood ? h('div',{class:'entry-post-mood'},'Tâm trạng · '+f.mood) : null,
+    f.mood ? h('div',{class:'entry-post-mood'},'☁ Tâm trạng: '+f.mood) : null,
     h('div',{class:'entry-post-text'},f.text),
     f.photos.length ? h('div',{class:'entry-post-photos'},...f.photos.map(p=>{const src=safeImg(p.thumb);return h('figure',null,src?h('img',{src,alt:p.caption||'Ảnh nhật ký',onclick:()=>openLightbox(p)}):null,p.caption?h('figcaption',null,p.caption):null);})) : null,
     f.goals.length ? h('div',{class:'entry-post-tags'},'✦ '+f.goals.map(id=>S.goals.find(g=>g.id===id)?.text).filter(Boolean).join(' · ')) : null,
-    h('div',{class:'entry-post-foot'},'Đã lưu'+(stamp?' · '+stamp.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}):'')));
+    h('div',{class:'entry-post-foot'},
+      h('span',null,'♡  Kỷ niệm của riêng bạn'),
+      h('span',null,(wordTotal?wordTotal+' từ':'')+(f.photos.length?' · '+f.photos.length+' ảnh':''))));
   box.append(card,h('div',{class:'entry-view-actions'},h('button',{class:'btn primary',type:'button',onclick:()=>setEntryMode(true)},'✎ Chỉnh sửa')));
 }
 function fillForm(e) {
