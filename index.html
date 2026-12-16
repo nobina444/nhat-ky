@@ -962,7 +962,7 @@ function renderEntryView() {
     f.photos.length ? h('div',{class:'entry-post-photos'},...f.photos.map(p=>{const src=safeImg(p.thumb);return h('figure',null,src?h('img',{src,alt:p.caption||'Ảnh nhật ký',onclick:()=>openLightbox(p)}):null,p.caption?h('figcaption',null,p.caption):null);})) : null,
     f.goals.length ? h('div',{class:'entry-post-tags'},'✦ '+f.goals.map(id=>S.goals.find(g=>g.id===id)?.text).filter(Boolean).join(' · ')) : null,
     h('div',{class:'entry-post-foot'},'Đã lưu'+(stamp?' · '+stamp.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}):'')));
-  box.append(card,h('div',{class:'entry-view-actions'},h('button',{class:'btn primary',type:'button',onclick:()=>setEntryMode(true)},'✎ Chỉnh sửa'),h('button',{class:'btn',type:'button',onclick:()=>exportDayPdf()},'Xuất PDF')));
+  box.append(card,h('div',{class:'entry-view-actions'},h('button',{class:'btn primary',type:'button',onclick:()=>setEntryMode(true)},'✎ Chỉnh sửa')));
 }
 function fillForm(e) {
   S.form = { title: e?.title || '', mood: e?.mood || '', text: e?.text || '', photos: (e?.photos || []).map(p => ({ ...p })), goals: (e?.goals || []).slice() };
